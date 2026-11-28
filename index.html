@@ -875,6 +875,9 @@
     });
 
     // Video Recording & Download (Canvas + Audio)
+    let exportCanvas = null;
+    let exportCtx = null;
+
     function startVideoExport() {
       if (isRecording) return;
       if (typeof MediaRecorder === 'undefined') {
@@ -892,7 +895,21 @@
         }
         setPlaying(true);
 
-        const canvasStream = canvas.captureStream(60);
+        // Create dedicated offscreen canvas matching the exact target aspect ratio resolution
+        exportCanvas = document.createElement('canvas');
+        if (visualSettings.aspectRatio === '9:16') {
+          exportCanvas.width = 1080;
+          exportCanvas.height = 1920;
+        } else if (visualSettings.aspectRatio === '16:9') {
+          exportCanvas.width = 1920;
+          exportCanvas.height = 1080;
+        } else {
+          exportCanvas.width = canvas.width;
+          exportCanvas.height = canvas.height;
+        }
+        exportCtx = exportCanvas.getContext('2d');
+
+        const canvasStream = exportCanvas.captureStream(60);
         const combinedTracks = [...canvasStream.getVideoTracks()];
         if (streamDest && streamDest.stream) {
           combinedTracks.push(...streamDest.stream.getAudioTracks());
@@ -909,7 +926,7 @@
         recordedChunks = [];
 
         mediaRecorder = selectedMime
-          ? new MediaRecorder(combinedStream, { mimeType: selectedMime, videoBitsPerSecond: 8000000 })
+          ? new MediaRecorder(combinedStream, { mimeType: selectedMime, videoBitsPerSecond: 10000000 })
           : new MediaRecorder(combinedStream);
 
         mediaRecorder.ondataavailable = (ev) => {
@@ -918,6 +935,8 @@
 
         mediaRecorder.onstop = () => {
           isRecording = false;
+          exportCanvas = null;
+          exportCtx = null;
           recordingPill.classList.add('hidden');
           const isMp4 = (selectedMime || '').includes('mp4');
           const ext = isMp4 ? 'mp4' : 'webm';
@@ -925,7 +944,7 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${getCleanSongSlug()}.${ext}`;
+          a.download = `${getCleanSongSlug()}_${visualSettings.aspectRatio === '9:16' ? 'portrait' : 'landscape'}.${ext}`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
@@ -936,9 +955,11 @@
         mediaRecorder.start(250);
         isRecording = true;
         recordingPill.classList.remove('hidden');
-        showToast('Merekam dari awal hingga akhir...');
+        showToast(`Merekam ${visualSettings.aspectRatio === '9:16' ? 'Portrait 1080x1920' : 'Video'}...`);
       } catch (err) {
         isRecording = false;
+        exportCanvas = null;
+        exportCtx = null;
         recordingPill.classList.add('hidden');
         showToast('Gagal memulai perekaman video.');
       }
@@ -1677,6 +1698,21 @@
         ctx.lineWidth = 1.5;
         ctx.strokeRect(frameX + 0.75, frameY + 0.75, frameW - 1.5, frameH - 1.5);
         ctx.restore();
+      }
+
+      // Copy exact cropped frame onto the dedicated export canvas during recording
+      if (isRecording && exportCanvas && exportCtx) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const sx = Math.floor(frameX * dpr);
+        const sy = Math.floor(frameY * dpr);
+        const sw = Math.floor(frameW * dpr);
+        const sh = Math.floor(frameH * dpr);
+        exportCtx.clearRect(0, 0, exportCanvas.width, exportCanvas.height);
+        exportCtx.drawImage(
+          canvas,
+          sx, sy, sw, sh,
+          0, 0, exportCanvas.width, exportCanvas.height
+        );
       }
 
       requestAnimationFrame(render);

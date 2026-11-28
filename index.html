@@ -1642,24 +1642,28 @@
 
       // 3.8 Optional Live Audio Equalizer Bar Strip along the bottom of the viewport
       if (visualSettings.showSpectrum && dataArray) {
-        const barCount = isMobile ? 36 : 64;
-        const barAreaW = frameW * 0.72;
+        const barAreaW = frameW * 0.82;
+        const barGap = frameW < 420 ? 2.5 : 4;
+        const targetPitch = frameW < 420 ? 6 : 8;
+        const barCount = Math.max(20, Math.floor((barAreaW + barGap) / targetPitch));
+        const barW = (barAreaW - barGap * (barCount - 1)) / barCount;
         const barStartX = frameX + (frameW - barAreaW) / 2;
-        const barGap = 4;
-        const barW = Math.max(2, (barAreaW - barGap * (barCount - 1)) / barCount);
-        const baseBottomY = frameY + frameH - (hudVisible ? 96 : 24);
+        const baseBottomY = frameY + frameH - (hudVisible ? 96 : 28);
+        const halfCount = (barCount - 1) / 2;
 
         ctx.save();
         for (let i = 0; i < barCount; i++) {
-          const binIdx = Math.floor((i / barCount) * 48);
-          const rawVal = isPlaying ? (dataArray[binIdx] || 0) / 255 : 0.04;
-          const barH = Math.max(3, rawVal * 42);
+          // Symmetric frequency mapping: bass strongest in center, tapering smoothly toward both edges
+          const distFromCenter = Math.abs(i - halfCount) / Math.max(1, halfCount);
+          const binIdx = Math.min(60, Math.floor(distFromCenter * 44));
+          const rawVal = isPlaying ? (dataArray[binIdx] || 0) / 255 : 0.05;
+          const barH = Math.max(3, rawVal * 44 * (1 - distFromCenter * 0.25));
           const bx = barStartX + i * (barW + barGap);
           const by = baseBottomY - barH;
 
           ctx.fillStyle = i % 2 === 0 ? t.accent : t.secondary;
-          ctx.globalAlpha = 0.28 + rawVal * 0.55;
-          roundRect(ctx, bx, by, barW, barH, 2);
+          ctx.globalAlpha = 0.30 + rawVal * 0.55;
+          roundRect(ctx, bx, by, barW, barH, Math.min(2, barW / 2));
           ctx.fill();
         }
         ctx.restore();

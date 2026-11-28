@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Code Editor Lyric Visualizer — Studio Edition</title>
+  <title>Code Editor Lyric Visualizer</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
   <style>
     * {
       box-sizing: border-box;
@@ -19,8 +19,9 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #030508;
-      font-family: 'Inter', sans-serif;
+      background-color: #09090b;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #e4e4e7;
     }
     canvas {
       display: block;
@@ -29,324 +30,355 @@
       touch-action: none;
     }
     ::-webkit-scrollbar {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
     }
     ::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.6);
+      background: transparent;
     }
     ::-webkit-scrollbar-thumb {
-      background: rgba(100, 116, 139, 0.45);
+      background: rgba(255, 255, 255, 0.14);
       border-radius: 9999px;
     }
-    input[type="range"] {
+
+    /* Native-inspired minimalist range slider */
+    input[type="range"].pro-slider {
       -webkit-appearance: none;
       appearance: none;
-      background: rgba(51, 65, 85, 0.7);
-      height: 5px;
+      background: rgba(255, 255, 255, 0.12);
+      height: 2px;
       border-radius: 9999px;
       outline: none;
     }
-    input[type="range"]::-webkit-slider-thumb {
+    input[type="range"].pro-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 14px;
-      height: 14px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
-      background: #38bdf8;
+      background: #fafafa;
       cursor: pointer;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.65);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"].pro-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+
+    /* Native-inspired 32x18 toggle switch */
+    .pro-switch {
+      position: relative;
+      display: inline-block;
+      width: 32px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+    .pro-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+    .pro-switch-slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #27272a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 9999px;
+      transition: background-color 0.18s ease;
+    }
+    .pro-switch-slider::before {
+      content: "";
+      position: absolute;
+      height: 12px;
+      width: 12px;
+      left: 2px;
+      bottom: 2px;
+      background-color: #a1a1aa;
+      border-radius: 50%;
+      transition: transform 0.18s ease, background-color 0.18s ease;
+    }
+    .pro-switch input:checked + .pro-switch-slider {
+      background-color: #e4e4e7;
+      border-color: #e4e4e7;
+    }
+    .pro-switch input:checked + .pro-switch-slider::before {
+      transform: translateX(14px);
+      background-color: #09090b;
     }
   </style>
 </head>
-<body class="text-slate-100 antialiased selection:bg-sky-500/30">
+<body class="antialiased selection:bg-zinc-700/50">
 
   <!-- Fullscreen Interactive HTML5 Canvas -->
   <canvas id="visualizerCanvas"></canvas>
 
-  <!-- Recording Indicator Pill -->
-  <div id="recordingPill" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 bg-rose-950/90 border border-rose-500/60 text-rose-100 px-4 py-2 rounded-full text-xs font-medium shadow-2xl backdrop-blur-md">
-    <span class="w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping"></span>
-    <span id="recordingStatusText">Merekam Video... Jangan tutup tab ini</span>
-    <button id="stopRecordBtn" class="ml-2 px-2.5 py-0.5 rounded-full bg-rose-500/30 hover:bg-rose-500/50 text-white text-[11px] font-semibold transition">
-      Stop & Save
+  <!-- Minimal Recording Pill -->
+  <div id="recordingPill" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2.5 bg-[#121215]/95 border border-white/10 text-zinc-200 px-3.5 py-1.5 rounded-full text-xs font-medium shadow-2xl backdrop-blur-xl">
+    <span class="w-2 h-2 rounded-full bg-rose-500 animate-pulse"></span>
+    <span id="recordingStatusText">Recording...</span>
+    <button id="stopRecordBtn" class="ml-1 px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-zinc-100 text-[11px] transition">
+      Finish
     </button>
   </div>
 
-  <!-- Toast / Status Notification -->
-  <div id="toastBox" class="fixed top-5 right-5 z-50 pointer-events-none opacity-0 transition-opacity duration-300 bg-slate-900/90 border border-slate-700/70 text-slate-200 px-4 py-2.5 rounded-xl text-xs shadow-2xl backdrop-blur-md">
+  <!-- Minimal Toast Notification -->
+  <div id="toastBox" class="fixed top-4 right-4 z-50 pointer-events-none opacity-0 transition-opacity duration-200 bg-[#121215]/95 border border-white/10 text-zinc-200 px-3 py-2 rounded-lg text-xs shadow-xl backdrop-blur-xl">
     Notification
   </div>
 
-  <!-- Floating Toggle Button when HUD is hidden -->
-  <button id="showHudBtn" title="Tampilkan Kontrol (H)" class="hidden fixed bottom-5 right-5 z-40 p-3 rounded-full bg-slate-900/80 hover:bg-slate-800 border border-slate-700/60 text-slate-300 shadow-lg backdrop-blur-md transition">
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+  <!-- Unobtrusive Corner Restore Button when HUD is Hidden -->
+  <button id="showHudBtn" title="Show Controls (H)" class="hidden fixed bottom-4 right-4 z-40 p-2.5 rounded-xl bg-[#111113]/75 hover:bg-[#18181b] border border-white/[0.08] text-zinc-400 hover:text-zinc-100 opacity-50 hover:opacity-100 shadow-lg backdrop-blur-xl transition-all">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
       <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
       <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
     </svg>
   </button>
 
-  <!-- Floating Bottom Control Dock -->
-  <div id="controlDock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[96%] max-w-4xl bg-slate-950/85 border border-slate-800/80 rounded-2xl p-3 sm:px-5 sm:py-3.5 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl transition-all duration-300">
-    <!-- Timeline Scrubber -->
-    <div class="flex items-center gap-3 mb-2.5">
-      <span id="currentTimeLabel" class="text-[11px] font-mono text-slate-400 w-10 text-right">00:00</span>
-      <div id="timelineTrack" class="relative flex-1 h-2 bg-slate-800/90 rounded-full cursor-pointer overflow-hidden group">
-        <div id="timelineProgress" class="absolute top-0 left-0 h-full w-0 bg-gradient-to-r from-sky-400 via-indigo-400 to-fuchsia-400 rounded-full transition-[width] duration-75"></div>
-      </div>
-      <span id="totalTimeLabel" class="text-[11px] font-mono text-slate-400 w-10">00:26</span>
+  <!-- Native-Style Inspector Popover (Positioned cleanly above the dock) -->
+  <div id="settingsPopover" class="hidden fixed bottom-16 left-1/2 -translate-x-1/2 sm:left-auto sm:right-6 sm:translate-x-0 z-40 w-[92vw] max-w-[340px] bg-[#121215]/95 border border-white/[0.08] rounded-xl shadow-[0_24px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl text-xs text-zinc-200 overflow-hidden">
+    <!-- Popover Header -->
+    <div class="flex items-center justify-between px-3.5 py-2.5 border-b border-white/[0.06]">
+      <span class="font-medium text-zinc-100 tracking-tight">Inspector</span>
+      <button id="closeSettingsBtn" class="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
     </div>
 
-    <!-- Main Action Row -->
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <!-- Left: Playback Controls -->
-      <div class="flex items-center gap-2">
-        <button id="playPauseBtn" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 active:scale-95 text-slate-950 font-semibold text-xs sm:text-sm transition shadow-lg shadow-sky-500/20">
-          <svg id="playIcon" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M8 5v14l11-7z" />
-          </svg>
-          <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24">
-            <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
-          </svg>
-          <span id="playPauseText">Play</span>
-        </button>
-
-        <button id="restartBtn" title="Ulangi dari Awal (R)" class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/60 text-slate-300 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-          </svg>
-        </button>
-
-        <span id="audioSourceBadge" class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 truncate max-w-[140px]">
-          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span id="audioSourceName">Built-in Synth</span>
-        </span>
+    <div class="max-h-[70vh] overflow-y-auto divide-y divide-white/[0.06]">
+      <!-- Section 1: Project & Credit -->
+      <div class="p-3.5 space-y-2.5">
+        <div class="text-[11px] font-medium text-zinc-400">Project &amp; Credit</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block text-[10px] text-zinc-500 mb-1">File Name</label>
+            <input id="quickFileNameInput" type="text" value="janji" placeholder="janji" class="w-full bg-[#18181b] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-100 focus:outline-none focus:border-white/25 transition" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-500 mb-1">Creator Handle</label>
+            <input id="quickCreditInput" type="text" value="@zikrawww27" placeholder="@zikrawww27" class="w-full bg-[#18181b] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-[11px] font-mono text-zinc-100 focus:outline-none focus:border-white/25 transition" />
+          </div>
+        </div>
       </div>
 
-      <!-- Right: Upload MP3, Studio Settings, Edit Lyrics & Download -->
-      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-        <label class="cursor-pointer flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-slate-200 text-xs font-medium transition">
-          <svg class="w-4 h-4 text-sky-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <!-- Section 2: Canvas & Camera Segmented Controls -->
+      <div class="p-3.5 space-y-2.5">
+        <div class="text-[11px] font-medium text-zinc-400">Canvas &amp; Camera</div>
+
+        <!-- Aspect Ratio -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-zinc-300">Aspect Ratio</span>
+          <div class="inline-flex bg-[#18181b] p-0.5 rounded-lg border border-white/[0.06]">
+            <button data-aspect="16:9" class="aspect-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">16:9</button>
+            <button data-aspect="9:16" class="aspect-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">9:16</button>
+            <button data-aspect="full" class="aspect-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#27272a] text-zinc-100 shadow-sm transition">Full</button>
+          </div>
+        </div>
+
+        <!-- Camera Mode -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-zinc-300">Camera</span>
+          <div class="inline-flex bg-[#18181b] p-0.5 rounded-lg border border-white/[0.06]">
+            <button data-cam="cinematic" class="cam-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#27272a] text-zinc-100 shadow-sm transition">2.5D</button>
+            <button data-cam="zoomOnly" class="cam-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">Pulse</button>
+            <button data-cam="static" class="cam-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition">Static</button>
+          </div>
+        </div>
+
+        <!-- Speed -->
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-zinc-300">Speed</span>
+          <div class="inline-flex bg-[#18181b] p-0.5 rounded-lg border border-white/[0.06]">
+            <button data-speed="0.75" class="speed-btn px-2 py-1 rounded-md text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition">0.75x</button>
+            <button data-speed="1" class="speed-btn px-2 py-1 rounded-md text-[11px] font-mono bg-[#27272a] text-zinc-100 shadow-sm transition">1.0x</button>
+            <button data-speed="1.25" class="speed-btn px-2 py-1 rounded-md text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition">1.25x</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Section 3: Theme Swatches -->
+      <div class="p-3.5 flex items-center justify-between">
+        <span class="text-[11px] font-medium text-zinc-400">Theme</span>
+        <div class="flex items-center gap-2.5">
+          <button data-theme="cyber" title="Cyber" class="theme-btn w-5 h-5 rounded-full bg-sky-400 ring-2 ring-offset-2 ring-offset-[#121215] ring-white transition"></button>
+          <button data-theme="matrix" title="Emerald" class="theme-btn w-5 h-5 rounded-full bg-emerald-400 opacity-70 hover:opacity-100 transition"></button>
+          <button data-theme="sunset" title="Sunset" class="theme-btn w-5 h-5 rounded-full bg-orange-400 opacity-70 hover:opacity-100 transition"></button>
+          <button data-theme="dracula" title="Dracula" class="theme-btn w-5 h-5 rounded-full bg-purple-400 opacity-70 hover:opacity-100 transition"></button>
+        </div>
+      </div>
+
+      <!-- Section 4: Sliders -->
+      <div class="p-3.5 space-y-3">
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-zinc-300">Glow Intensity</span>
+            <span id="glowValueLabel" class="font-mono text-[11px] text-zinc-400">115%</span>
+          </div>
+          <input id="glowSlider" type="range" min="0" max="200" value="115" class="pro-slider w-full" />
+        </div>
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-zinc-300">Font Scale</span>
+            <span id="fontScaleValueLabel" class="font-mono text-[11px] text-zinc-400">1.0x</span>
+          </div>
+          <input id="fontScaleSlider" type="range" min="80" max="130" value="100" class="pro-slider w-full" />
+        </div>
+      </div>
+
+      <!-- Section 5: Layers / Effects -->
+      <div class="p-3.5 space-y-2.5">
+        <div class="text-[11px] font-medium text-zinc-400">Layers</div>
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300">Ambient Particles</span>
+          <label class="pro-switch">
+            <input id="toggleParticles" type="checkbox" checked />
+            <span class="pro-switch-slider"></span>
+          </label>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300">Glass Reflection</span>
+          <label class="pro-switch">
+            <input id="toggleReflection" type="checkbox" checked />
+            <span class="pro-switch-slider"></span>
+          </label>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300">Bottom Equalizer</span>
+          <label class="pro-switch">
+            <input id="toggleSpectrum" type="checkbox" checked />
+            <span class="pro-switch-slider"></span>
+          </label>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300">CRT Scanlines</span>
+          <label class="pro-switch">
+            <input id="toggleScanlines" type="checkbox" />
+            <span class="pro-switch-slider"></span>
+          </label>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-zinc-300">Keystroke SFX</span>
+          <label class="pro-switch">
+            <input id="toggleTypingSfx" type="checkbox" checked />
+            <span class="pro-switch-slider"></span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimalist Floating Control Dock (Bottom) -->
+  <div id="controlDock" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 w-[94%] max-w-2xl bg-[#111113]/82 border border-white/[0.08] rounded-[14px] px-3 py-2 shadow-[0_16px_40px_rgba(0,0,0,0.75)] backdrop-blur-[20px] transition-all duration-200">
+    <div class="flex items-center gap-2.5">
+      <!-- Play / Pause Icon Button -->
+      <button id="playPauseBtn" title="Play / Pause (Space)" class="p-1.5 rounded-lg bg-zinc-100 hover:bg-white active:scale-95 text-zinc-950 transition flex-shrink-0">
+        <svg id="playIcon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M8 5v14l11-7z" />
+        </svg>
+        <svg id="pauseIcon" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+        </svg>
+      </button>
+
+      <!-- Restart Button -->
+      <button id="restartBtn" title="Restart (R)" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition flex-shrink-0">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+        </svg>
+      </button>
+
+      <!-- Thin Progress Scrubber + Tabular Time -->
+      <div class="flex items-center gap-2 flex-1 min-w-0">
+        <div id="timelineTrack" class="relative flex-1 h-1 bg-white/[0.1] rounded-full cursor-pointer group">
+          <div id="timelineProgress" class="absolute top-0 left-0 h-full w-0 bg-zinc-200 rounded-full"></div>
+        </div>
+        <span id="timeDisplayLabel" class="text-[11px] font-mono tabular-nums text-zinc-400 whitespace-nowrap flex-shrink-0">00:00 / 00:32</span>
+      </div>
+
+      <!-- Divider -->
+      <div class="h-4 w-px bg-white/[0.08] flex-shrink-0"></div>
+
+      <!-- Action Icon Triggers -->
+      <div class="flex items-center gap-1 flex-shrink-0">
+        <!-- Upload Audio -->
+        <label title="Upload Audio (MP3/WAV)" class="cursor-pointer p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" />
           </svg>
-          <span>Upload MP3</span>
           <input id="mp3Input" type="file" accept="audio/*" class="hidden" />
         </label>
 
-        <button id="toggleSettingsBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-slate-200 text-xs font-medium transition">
-          <svg class="w-4 h-4 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- Script Editor Toggle -->
+        <button id="toggleEditorBtn" title="Edit Script & Timestamps" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+          </svg>
+        </button>
+
+        <!-- Inspector Settings Toggle -->
+        <button id="toggleSettingsBtn" title="Inspector Settings" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
           </svg>
-          <span>Settings</span>
         </button>
 
-        <button id="toggleEditorBtn" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-slate-200 text-xs font-medium transition">
-          <svg class="w-4 h-4 text-fuchsia-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-          </svg>
-          <span class="hidden sm:inline">Lirik & Nama</span>
-          <span class="sm:hidden">Lirik</span>
-        </button>
-
-        <button id="exportVideoBtn" title="Rekam & Download Video" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 active:scale-95 text-slate-950 text-xs font-semibold transition shadow-lg shadow-emerald-500/20">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-          </svg>
-          <span>Download</span>
-        </button>
-
-        <button id="hideHudBtn" title="Sembunyikan Kontrol (H)" class="p-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/70 text-slate-400 hover:text-slate-200 transition">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <!-- Hide HUD Toggle -->
+        <button id="hideHudBtn" title="Hide Dock (H)" class="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21" />
           </svg>
         </button>
-      </div>
-    </div>
-  </div>
 
-  <!-- Studio Visual Settings Drawer -->
-  <div id="settingsModal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-lg bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between mb-4">
-        <div>
-          <h2 class="text-base font-semibold text-white flex items-center gap-2">
-            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
-            Studio Visual & Audio Settings
-          </h2>
-          <p class="text-xs text-slate-400 mt-0.5">Kustomisasi tema warna, kamera, nama lagu, dan kredit secara langsung.</p>
-        </div>
-        <button id="closeSettingsBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        <!-- Crisp Monochrome Export MP4 Button -->
+        <button id="exportVideoBtn" title="Render & Export Video" class="ml-1 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-100 hover:bg-white active:scale-95 text-zinc-950 text-[11px] font-medium transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
           </svg>
-        </button>
-      </div>
-
-      <div class="space-y-4">
-        <!-- Quick Song Filename & Creator Credit Inputs -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 bg-slate-900/70 p-3 rounded-xl border border-slate-800">
-          <div>
-            <label class="block text-[11px] font-medium text-slate-300 mb-1">Nama File / Judul Lagu</label>
-            <input id="quickFileNameInput" type="text" value="i_will_be_fine" placeholder="judul_lagu" class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-500" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-medium text-slate-300 mb-1">Creator (// dibuat oleh ...)</label>
-            <input id="quickCreditInput" type="text" value="@NamaKamu" placeholder="@NamaKamu" class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-2.5 py-1.5 text-xs font-mono text-fuchsia-300 focus:outline-none focus:border-fuchsia-500" />
-          </div>
-        </div>
-
-        <!-- Theme Color Preset -->
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1.5">Tema Warna Editor</label>
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-            <button data-theme="cyber" class="theme-btn px-2.5 py-2 rounded-xl border border-sky-500 bg-sky-500/15 text-xs font-medium text-sky-300 flex items-center justify-center gap-1.5 transition">
-              <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-sky-400 to-fuchsia-400"></span>
-              Cyber Neon
-            </button>
-            <button data-theme="dracula" class="theme-btn px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition">
-              <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-purple-400 to-pink-400"></span>
-              Dracula Pro
-            </button>
-            <button data-theme="matrix" class="theme-btn px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition">
-              <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-emerald-400 to-lime-300"></span>
-              Matrix Green
-            </button>
-            <button data-theme="sunset" class="theme-btn px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition">
-              <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-amber-400 to-rose-500"></span>
-              Sunset Synth
-            </button>
-          </div>
-        </div>
-
-        <!-- Aspect Ratio / Frame Format & Camera Movement Mode -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">Format Frame Video</label>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button data-aspect="full" class="aspect-btn px-2 py-1.5 rounded-lg border border-sky-500 bg-sky-500/15 text-[11px] font-medium text-sky-300 transition">
-                Full
-              </button>
-              <button data-aspect="9:16" class="aspect-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition">
-                9:16 TikTok
-              </button>
-              <button data-aspect="16:9" class="aspect-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition">
-                16:9 YT
-              </button>
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-medium text-slate-300 mb-1.5">Mode Kamera</label>
-            <div class="grid grid-cols-3 gap-1.5">
-              <button data-cam="cinematic" class="cam-btn px-2 py-1.5 rounded-lg border border-sky-500 bg-sky-500/15 text-[11px] font-medium text-sky-300 transition">
-                2.5D Tilt
-              </button>
-              <button data-cam="zoomOnly" class="cam-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition">
-                Zoom Only
-              </button>
-              <button data-cam="static" class="cam-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition">
-                Flat
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Sliders: Glow Intensity, Font Size & Playback Speed -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-900/60 p-3.5 rounded-xl border border-slate-800/80">
-          <div>
-            <div class="flex justify-between text-[11px] mb-1">
-              <span class="text-slate-300">Neon Glow</span>
-              <span id="glowValueLabel" class="font-mono text-sky-400">115%</span>
-            </div>
-            <input id="glowSlider" type="range" min="0" max="200" value="115" class="w-full" />
-          </div>
-          <div>
-            <div class="flex justify-between text-[11px] mb-1">
-              <span class="text-slate-300">Ukuran Teks</span>
-              <span id="fontScaleValueLabel" class="font-mono text-sky-400">100%</span>
-            </div>
-            <input id="fontScaleSlider" type="range" min="75" max="135" value="100" class="w-full" />
-          </div>
-          <div>
-            <div class="flex justify-between text-[11px] mb-1">
-              <span class="text-slate-300">Speed</span>
-              <span id="speedValueLabel" class="font-mono text-sky-400">1.00x</span>
-            </div>
-            <input id="speedSlider" type="range" min="75" max="125" step="5" value="100" class="w-full" />
-          </div>
-        </div>
-
-        <!-- Visual & Audio Feature Toggles -->
-        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
-            <span class="text-xs text-slate-300">Particles</span>
-            <input id="toggleParticles" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
-          </label>
-          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
-            <span class="text-xs text-slate-300">Reflection</span>
-            <input id="toggleReflection" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
-          </label>
-          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
-            <span class="text-xs text-slate-300">Equalizer</span>
-            <input id="toggleSpectrum" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
-          </label>
-          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer">
-            <span class="text-xs text-slate-300">CRT Lines</span>
-            <input id="toggleScanlines" type="checkbox" class="accent-sky-400 w-4 h-4 rounded" />
-          </label>
-          <label class="flex items-center justify-between p-2.5 rounded-xl bg-slate-900/70 border border-slate-800 cursor-pointer col-span-2 sm:col-span-2">
-            <span class="text-xs text-slate-300">Suara Ketikan Keyboard</span>
-            <input id="toggleTypingSfx" type="checkbox" checked class="accent-sky-400 w-4 h-4 rounded" />
-          </label>
-        </div>
-      </div>
-
-      <div class="flex items-center justify-end mt-5 pt-3 border-t border-slate-800/80">
-        <button id="doneSettingsBtn" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">
-          Selesai
+          <span class="hidden sm:inline">Export MP4</span>
         </button>
       </div>
     </div>
   </div>
 
-  <!-- Lyric & Timestamp Script Editor Drawer -->
-  <div id="editorModal" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-2xl bg-slate-950 border border-slate-800 rounded-2xl p-5 shadow-2xl">
-      <div class="flex items-center justify-between mb-3">
+  <!-- Sleek Dark Script Editor Modal -->
+  <div id="editorModal" class="hidden fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xl bg-[#121215] border border-white/[0.08] rounded-xl shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-white/[0.06]">
         <div>
-          <h2 class="text-base font-semibold text-white">Kustomisasi Lirik, Nama File & Kredit</h2>
-          <p class="text-xs text-slate-400 mt-0.5">Format baris: <code class="text-sky-400">detik | baris kode | badge error (opsional)</code></p>
+          <h2 class="text-xs font-medium text-zinc-100">Script &amp; Timestamps</h2>
+          <p class="text-[11px] text-zinc-500 mt-0.5">Syntax: <code class="font-mono text-zinc-300">seconds | code | optional_badge</code></p>
         </div>
-        <button id="closeEditorBtn" class="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <button id="closeEditorBtn" class="p-1 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.06] transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
           </svg>
         </button>
       </div>
 
-      <!-- Song File Name & Credit Name Inputs -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3 bg-slate-900/80 border border-slate-800 rounded-xl p-3">
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Nama File / Judul Lagu</label>
-          <input id="songFileNameInput" type="text" value="i_will_be_fine" placeholder="nama_lagu" class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs font-mono text-sky-300 focus:outline-none focus:border-sky-500" />
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] text-zinc-500 mb-1">File Name</label>
+            <input id="songFileNameInput" type="text" value="janji" class="w-full bg-[#18181b] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-100 focus:outline-none focus:border-white/25" />
+          </div>
+          <div>
+            <label class="block text-[10px] text-zinc-500 mb-1">Creator Handle</label>
+            <input id="creditNameInput" type="text" value="@zikrawww27" class="w-full bg-[#18181b] border border-white/[0.08] rounded-lg px-2.5 py-1.5 text-xs font-mono text-zinc-100 focus:outline-none focus:border-white/25" />
+          </div>
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-300 mb-1">Nama Kredit (// dibuat oleh ...)</label>
-          <input id="creditNameInput" type="text" value="@NamaKamu" placeholder="@NamaKamu" class="w-full bg-slate-950 border border-slate-700/80 rounded-lg px-3 py-1.5 text-xs font-mono text-fuchsia-300 focus:outline-none focus:border-fuchsia-500" />
-        </div>
+
+        <textarea id="scriptTextarea" rows="12" spellcheck="false" class="w-full bg-[#09090b] border border-white/[0.08] rounded-lg p-3 font-mono text-xs text-zinc-200 leading-relaxed focus:outline-none focus:border-white/25 resize-none"></textarea>
       </div>
 
-      <textarea id="scriptTextarea" rows="10" class="w-full bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 font-mono text-xs text-slate-200 leading-relaxed focus:outline-none focus:border-sky-500 resize-none"></textarea>
-
-      <div class="flex flex-wrap items-center justify-between gap-2 mt-4">
-        <button id="resetScriptBtn" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700/60 text-xs text-slate-300 transition">
+      <div class="flex items-center justify-between px-4 py-3 border-t border-white/[0.06] bg-[#0e0e11]">
+        <button id="resetScriptBtn" class="px-3 py-1.5 rounded-lg text-xs text-zinc-400 hover:text-zinc-100 hover:bg-white/[0.05] transition">
           Reset Default
         </button>
-        <div class="flex items-center gap-2">
-          <button id="applyScriptBtn" class="px-5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold transition">
-            Terapkan & Putar
-          </button>
-        </div>
+        <button id="applyScriptBtn" class="px-4 py-1.5 rounded-lg bg-zinc-100 hover:bg-white text-zinc-950 text-xs font-medium transition">
+          Apply
+        </button>
       </div>
     </div>
   </div>
@@ -357,11 +389,11 @@
   <script>
     /**
      * ============================================================================
-     * CODE EDITOR LYRIC VISUALIZER — STUDIO EDITION
-     * - Zero-jitter frame-rate independent camera rig with dynamic zoom-in/out & 2.5D angles
-     * - Customizable song filename tab + inline creator credit ("// dibuat oleh @NamaKamu")
-     * - Web Audio API Beat Analyzer + Built-in Demo Synth + Mechanical Keyclick SFX
-     * - Built-in MediaRecorder Video Export (Canvas + Audio)
+     * CODE EDITOR LYRIC VISUALIZER — PRO STUDIO EDITION
+     * - Minimalist Linear / macOS-inspired floating dock & inspector UI
+     * - Zero-jitter frame-rate independent 2.5D camera rig with dynamic zoom-in/out
+     * - Synchronized beat-locked lyrics with inline "// dibuat oleh @zikrawww27"
+     * - Offscreen 1080x1920 (9:16) / 1920x1080 (16:9) MediaRecorder MP4/WebM export
      * ============================================================================
      */
 
@@ -372,21 +404,18 @@
     const playPauseBtn = document.getElementById('playPauseBtn');
     const playIcon = document.getElementById('playIcon');
     const pauseIcon = document.getElementById('pauseIcon');
-    const playPauseText = document.getElementById('playPauseText');
     const restartBtn = document.getElementById('restartBtn');
     const mp3Input = document.getElementById('mp3Input');
     const audioPlayer = document.getElementById('audioPlayer');
-    const audioSourceName = document.getElementById('audioSourceName');
     const timelineTrack = document.getElementById('timelineTrack');
     const timelineProgress = document.getElementById('timelineProgress');
-    const currentTimeLabel = document.getElementById('currentTimeLabel');
-    const totalTimeLabel = document.getElementById('totalTimeLabel');
+    const timeDisplayLabel = document.getElementById('timeDisplayLabel');
     const controlDock = document.getElementById('controlDock');
     const hideHudBtn = document.getElementById('hideHudBtn');
     const showHudBtn = document.getElementById('showHudBtn');
     const toastBox = document.getElementById('toastBox');
 
-    // Editor & Settings Modal References
+    // Editor & Inspector References
     const toggleEditorBtn = document.getElementById('toggleEditorBtn');
     const editorModal = document.getElementById('editorModal');
     const closeEditorBtn = document.getElementById('closeEditorBtn');
@@ -399,15 +428,12 @@
     const applyScriptBtn = document.getElementById('applyScriptBtn');
 
     const toggleSettingsBtn = document.getElementById('toggleSettingsBtn');
-    const settingsModal = document.getElementById('settingsModal');
+    const settingsPopover = document.getElementById('settingsPopover');
     const closeSettingsBtn = document.getElementById('closeSettingsBtn');
-    const doneSettingsBtn = document.getElementById('doneSettingsBtn');
     const glowSlider = document.getElementById('glowSlider');
     const glowValueLabel = document.getElementById('glowValueLabel');
     const fontScaleSlider = document.getElementById('fontScaleSlider');
     const fontScaleValueLabel = document.getElementById('fontScaleValueLabel');
-    const speedSlider = document.getElementById('speedSlider');
-    const speedValueLabel = document.getElementById('speedValueLabel');
     const toggleParticles = document.getElementById('toggleParticles');
     const toggleReflection = document.getElementById('toggleReflection');
     const toggleSpectrum = document.getElementById('toggleSpectrum');
@@ -417,27 +443,29 @@
     // Recording References
     const exportVideoBtn = document.getElementById('exportVideoBtn');
     const recordingPill = document.getElementById('recordingPill');
-    const recordingStatusText = document.getElementById('recordingStatusText');
     const stopRecordBtn = document.getElementById('stopRecordBtn');
 
-    // Full lyric timeline matched to the reference video
-    const DEFAULT_SCRIPT_TEXT = `0.00 | function pergi() {
-0.85 |   sa.hapus(semua, ni.moment)
-2.95 |   berhenti("disini")
-4.70 |   sa.harap(stop.calling())
-7.05 |   await i.will.be(fine)
-9.15 |   saat(ko.gandeng(yang_lain))
-11.15 |   await i.will.be(fine)
-12.85 |   ikut(ko.pu.cara(main))
-15.10 |   const omong = kosong | ts(6133): never read
-16.85 |   const [apa, yang] = ko.bikin() | TypeError: hati is null
-18.85 |   tong.su(kosong)
-20.25 |   const barang = ko.yang(bikin)
-22.35 |   return "asikk e"
-24.20 | }`;
+    // Beat-locked default lyric script
+    const DEFAULT_SCRIPT_TEXT = `0.00 | export async function kisahKita() {
+1.76 |   if (wingi.kowe) {
+3.52 |     await kowe.mblenjani(janji)
+5.28 |   const sikap = "ra tak tangisi"
+7.05 |   joMeneh.takGondeli() | ts(6133): never read
+8.82 |   await takNei(ati)
+10.58 |   return ora.ngerteni ?? null
+12.35 |   throw new Error("dasare kowe")
+14.10 |   // randue ati! | TypeError: hati is null
+16.40 |   while (aku.ningKene) {
+18.50 |     mbok.sepeleke(aku)
+20.60 |   const peduli = false // ra tau nggatheke
+22.80 |   akuSing.meduleke({ effort: 100 })
+25.10 |   if (kowe === "kui") {
+27.20 |     console.error("cen menungso oratoto") | ReferenceError: akhlak not found
+29.40 |   }
+30.50 | }`;
 
-    const DEFAULT_SONG_FILENAME = 'i_will_be_fine';
-    const DEFAULT_CREDIT_NAME = '@NamaKamu';
+    const DEFAULT_SONG_FILENAME = 'janji';
+    const DEFAULT_CREDIT_NAME = '@zikrawww27';
 
     // Color Themes
     const THEME_CONFIGS = {
@@ -453,19 +481,6 @@
         prop: '#60a5fa',
         ident: '#34d399',
         cardBorder: 'rgba(56, 189, 248, 0.35)'
-      },
-      dracula: {
-        bgInner: '#1e1633',
-        bgMid: '#0e0a1a',
-        bgOuter: '#05030a',
-        accent: '#bd93f9',
-        secondary: '#ff79c6',
-        keyword: '#ff79c6',
-        string: '#f1fa8c',
-        func: '#50fa7b',
-        prop: '#8be9fd',
-        ident: '#ffb86c',
-        cardBorder: 'rgba(189, 147, 249, 0.35)'
       },
       matrix: {
         bgInner: '#062415',
@@ -492,6 +507,19 @@
         prop: '#f472b6',
         ident: '#fdba74',
         cardBorder: 'rgba(251, 146, 60, 0.35)'
+      },
+      dracula: {
+        bgInner: '#1e1633',
+        bgMid: '#0e0a1a',
+        bgOuter: '#05030a',
+        accent: '#bd93f9',
+        secondary: '#ff79c6',
+        keyword: '#ff79c6',
+        string: '#f1fa8c',
+        func: '#50fa7b',
+        prop: '#8be9fd',
+        ident: '#ffb86c',
+        cardBorder: 'rgba(189, 147, 249, 0.35)'
       }
     };
 
@@ -510,7 +538,7 @@
       typingSfx: true
     };
 
-    // Cinematic camera presets per line (smooth zoom-in, zoom-out, and 2.5D angle transitions)
+    // Cinematic camera presets per line
     const CAMERA_SHOTS = [
       { zoom: 1.10, rot: -0.022, skewX: -0.015, offY: 16 },
       { zoom: 1.18, rot:  0.016, skewX:  0.012, offY: 8  },
@@ -535,7 +563,7 @@
     let creditName = DEFAULT_CREDIT_NAME;
     let isPlaying = false;
     let virtualTime = 0;
-    let totalDuration = 26.8;
+    let totalDuration = 32.8;
     let lastFrameTimestamp = performance.now();
     let useCustomMp3 = false;
     let hudVisible = true;
@@ -578,8 +606,10 @@
     let mediaRecorder = null;
     let recordedChunks = [];
     let isRecording = false;
+    let exportCanvas = null;
+    let exportCtx = null;
 
-    // Utility: Show Toast Message
+    // Toast Helper
     let toastTimeout = null;
     function showToast(msg) {
       toastBox.textContent = msg;
@@ -589,10 +619,9 @@
       toastTimeout = setTimeout(() => {
         toastBox.classList.remove('opacity-100');
         toastBox.classList.add('opacity-0');
-      }, 2800);
+      }, 2400);
     }
 
-    // Format seconds as MM:SS
     function formatTime(sec) {
       if (!isFinite(sec) || sec < 0) sec = 0;
       const m = Math.floor(sec / 60);
@@ -600,7 +629,6 @@
       return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
     }
 
-    // Sanitize song file name into valid .tsx / export file identifier
     function getCleanSongSlug() {
       const raw = (songFileName || DEFAULT_SONG_FILENAME).trim();
       const withoutExt = raw.replace(/\.(mp3|wav|ogg|m4a|tsx|ts|js|mp4|webm)$/i, '');
@@ -608,14 +636,13 @@
       return slug || DEFAULT_SONG_FILENAME;
     }
 
-    // Sanitize creator handle into valid folder/breadcrumb identifier
     function getCleanCreatorSlug() {
       const raw = (creditName || DEFAULT_CREDIT_NAME).trim().replace(/^@+/, '');
       const slug = raw.toLowerCase().replace(/[^a-z0-9_-]+/g, '').trim();
       return slug || 'creator';
     }
 
-    // Parse script text into structured line objects & inject "// dibuat oleh @NamaKamu" before closing "}"
+    // Parse script text & inject "// dibuat oleh @zikrawww27" right before closing "}"
     function parseScript(rawText) {
       const rows = rawText.split('\n').filter(line => line.trim().length > 0);
       const parsed = rows.map((row, idx) => {
@@ -633,19 +660,17 @@
         };
       });
 
-      // Sort by timestamp
       parsed.sort((a, b) => a.startTime - b.startTime);
 
-      // Inject creator credit as an inline code line right before the closing brace "}"
       const displayCredit = creditName.startsWith('@') ? creditName : `@${creditName}`;
       const closingIdx = parsed.findIndex(l => l.code.trim() === '}');
       if (closingIdx !== -1) {
         const closingLine = parsed[closingIdx];
         const prevLine = parsed[closingIdx - 1];
         const creditTime = prevLine
-          ? Math.min(closingLine.startTime, prevLine.startTime + 1.1)
+          ? Math.min(closingLine.startTime, prevLine.startTime + 0.95)
           : closingLine.startTime;
-        const adjustedClosingTime = Math.max(closingLine.startTime, creditTime + 1.15);
+        const adjustedClosingTime = Math.max(closingLine.startTime, creditTime + 1.05);
         closingLine.startTime = adjustedClosingTime;
 
         parsed.splice(closingIdx, 0, {
@@ -654,21 +679,20 @@
           startTime: creditTime,
           code: `  // dibuat oleh ${displayCredit}`,
           badge: null,
-          typeDuration: 0.95
+          typeDuration: 0.9
         });
       } else if (parsed.length > 0) {
         const last = parsed[parsed.length - 1];
         parsed.push({
           index: parsed.length,
           lineNumber: parsed.length + 1,
-          startTime: last.startTime + 1.2,
+          startTime: last.startTime + 1.1,
           code: `  // dibuat oleh ${displayCredit}`,
           badge: null,
-          typeDuration: 0.95
+          typeDuration: 0.9
         });
       }
 
-      // Compute adaptive typing speed per line
       for (let i = 0; i < parsed.length; i++) {
         parsed[i].lineNumber = i + 1;
         const nextStart = parsed[i + 1] ? parsed[i + 1].startTime : parsed[i].startTime + 1.8;
@@ -678,7 +702,7 @@
 
       scriptLines = parsed;
       const lastLine = parsed[parsed.length - 1];
-      const minTimelineWithOutro = lastLine ? lastLine.startTime + 2.4 : 26.8;
+      const minTimelineWithOutro = lastLine ? lastLine.startTime + 2.2 : 32.8;
       if (!useCustomMp3) {
         totalDuration = minTimelineWithOutro;
         updateTimeDisplay(virtualTime, totalDuration);
@@ -688,7 +712,7 @@
       }
     }
 
-    // Initialize Web Audio Context + Analyser + MediaStreamDestination for Recording
+    // Web Audio API Engine
     function initAudioEngine() {
       if (!audioCtx) {
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -711,7 +735,6 @@
       }
     }
 
-    // Subtle Mechanical Keyclick SFX
     function playKeyclickSfx() {
       if (!visualSettings.typingSfx || !audioCtx || audioCtx.state !== 'running') return;
       try {
@@ -723,7 +746,7 @@
         osc.frequency.setValueAtTime(baseFreq, now);
         osc.frequency.exponentialRampToValueAtTime(140, now + 0.022);
 
-        gain.gain.setValueAtTime(0.032, now);
+        gain.gain.setValueAtTime(0.03, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.024);
 
         osc.connect(gain);
@@ -733,32 +756,29 @@
       } catch (e) {}
     }
 
-    // Built-in Chill Beat Synthesizer (runs when no MP3 is uploaded)
     function startDemoSynth() {
       stopDemoSynth();
       initAudioEngine();
       synthStep = 0;
-      const stepMs = 135;
+      const stepMs = 110; // ~136 BPM 16th-note pulse
       synthInterval = setInterval(() => {
         if (!isPlaying || useCustomMp3) return;
         const now = audioCtx.currentTime;
 
-        // Kick on 0, 4, 8, 12
         if (synthStep % 4 === 0) {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = 'sine';
           osc.frequency.setValueAtTime(125, now);
-          osc.frequency.exponentialRampToValueAtTime(36, now + 0.17);
+          osc.frequency.exponentialRampToValueAtTime(36, now + 0.16);
           gain.gain.setValueAtTime(0.42, now);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.19);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
           osc.connect(gain);
           gain.connect(masterGain);
           osc.start(now);
-          osc.stop(now + 0.2);
+          osc.stop(now + 0.19);
         }
 
-        // Off-beat warm synth chord on 2, 6, 10, 14
         if (synthStep % 4 === 2) {
           const notes = [261.63, 329.63, 392.00, 493.88];
           const chordIdx = Math.floor(synthStep / 4) % notes.length;
@@ -768,27 +788,26 @@
             const gain = audioCtx.createGain();
             osc.type = 'triangle';
             osc.frequency.setValueAtTime(freq, now);
-            gain.gain.setValueAtTime(0.085, now);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+            gain.gain.setValueAtTime(0.08, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
             osc.connect(gain);
             gain.connect(masterGain);
             osc.start(now);
-            osc.stop(now + 0.25);
+            osc.stop(now + 0.23);
           }
         }
 
-        // Crisp hi-hat on odd steps
         if (synthStep % 2 === 1) {
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
           osc.type = 'square';
           osc.frequency.setValueAtTime(5200, now);
-          gain.gain.setValueAtTime(0.016, now);
-          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.04);
+          gain.gain.setValueAtTime(0.015, now);
+          gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.038);
           osc.connect(gain);
           gain.connect(masterGain);
           osc.start(now);
-          osc.stop(now + 0.045);
+          osc.stop(now + 0.04);
         }
 
         synthStep = (synthStep + 1) % 16;
@@ -802,14 +821,12 @@
       }
     }
 
-    // Play / Pause Controller
     function setPlaying(state) {
       isPlaying = state;
       if (isPlaying) {
         initAudioEngine();
         playIcon.classList.add('hidden');
         pauseIcon.classList.remove('hidden');
-        playPauseText.textContent = 'Pause';
         lastFrameTimestamp = performance.now();
 
         if (useCustomMp3) {
@@ -828,7 +845,6 @@
       } else {
         playIcon.classList.remove('hidden');
         pauseIcon.classList.add('hidden');
-        playPauseText.textContent = 'Play';
         if (useCustomMp3) {
           audioPlayer.pause();
         } else {
@@ -837,15 +853,13 @@
       }
     }
 
-    // Update Timeline UI
     function updateTimeDisplay(curr, tot) {
-      currentTimeLabel.textContent = formatTime(curr);
-      totalTimeLabel.textContent = formatTime(tot);
+      timeDisplayLabel.textContent = `${formatTime(curr)} / ${formatTime(tot)}`;
       const pct = tot > 0 ? Math.min(100, Math.max(0, (curr / tot) * 100)) : 0;
       timelineProgress.style.width = `${pct}%`;
     }
 
-    // Handle MP3 Upload & Auto-fill Song Filename
+    // Audio Upload
     mp3Input.addEventListener('change', (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
@@ -853,35 +867,30 @@
       audioPlayer.src = objectUrl;
       useCustomMp3 = true;
 
-      // Auto-sync song title from uploaded MP3 filename
       const cleanUploadedName = file.name.replace(/\.[^/.]+$/, '');
       songFileName = cleanUploadedName;
       songFileNameInput.value = songFileName;
       quickFileNameInput.value = songFileName;
 
-      audioSourceName.textContent = file.name;
       stopDemoSynth();
 
       audioPlayer.onloadedmetadata = () => {
         const lastLine = scriptLines[scriptLines.length - 1];
-        const minTimelineWithOutro = lastLine ? lastLine.startTime + 2.4 : 26.8;
+        const minTimelineWithOutro = lastLine ? lastLine.startTime + 2.2 : 32.8;
         totalDuration = Math.max(audioPlayer.duration || 0, minTimelineWithOutro);
         virtualTime = 0;
         audioPlayer.currentTime = 0;
         updateTimeDisplay(0, totalDuration);
-        showToast(`Lagu dimuat: ${file.name}`);
+        showToast(`Loaded ${file.name}`);
         setPlaying(true);
       };
     });
 
-    // Video Recording & Download (Canvas + Audio)
-    let exportCanvas = null;
-    let exportCtx = null;
-
+    // Video Recording & Export (Exact 1080x1920 for 9:16 or 1920x1080 for 16:9)
     function startVideoExport() {
       if (isRecording) return;
       if (typeof MediaRecorder === 'undefined') {
-        showToast('Browser tidak mendukung perekaman video otomatis.');
+        showToast('Video export is not supported in this browser.');
         return;
       }
 
@@ -895,7 +904,6 @@
         }
         setPlaying(true);
 
-        // Create dedicated offscreen canvas matching the exact target aspect ratio resolution
         exportCanvas = document.createElement('canvas');
         if (visualSettings.aspectRatio === '9:16') {
           exportCanvas.width = 1080;
@@ -944,24 +952,25 @@
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${getCleanSongSlug()}_${visualSettings.aspectRatio === '9:16' ? 'portrait' : 'landscape'}.${ext}`;
+          a.download = `${getCleanSongSlug()}_${visualSettings.aspectRatio === '9:16' ? '9x16' : '16x9'}.${ext}`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
           setTimeout(() => URL.revokeObjectURL(url), 5000);
-          showToast(`Video berhasil didownload (${getCleanSongSlug()}.${ext})`);
+          showToast(`Exported ${a.download}`);
         };
 
         mediaRecorder.start(250);
         isRecording = true;
         recordingPill.classList.remove('hidden');
-        showToast(`Merekam ${visualSettings.aspectRatio === '9:16' ? 'Portrait 1080x1920' : 'Video'}...`);
+        settingsPopover.classList.add('hidden');
+        showToast(`Recording ${exportCanvas.width}×${exportCanvas.height}...`);
       } catch (err) {
         isRecording = false;
         exportCanvas = null;
         exportCtx = null;
         recordingPill.classList.add('hidden');
-        showToast('Gagal memulai perekaman video.');
+        showToast('Failed to start video export.');
       }
     }
 
@@ -974,7 +983,7 @@
     exportVideoBtn.addEventListener('click', startVideoExport);
     stopRecordBtn.addEventListener('click', stopVideoExport);
 
-    // Playback Button Listeners
+    // Playback Controls
     playPauseBtn.addEventListener('click', () => {
       if (virtualTime >= totalDuration) {
         virtualTime = 0;
@@ -1015,10 +1024,11 @@
     function toggleHud(visible) {
       hudVisible = visible;
       if (hudVisible) {
-        controlDock.classList.remove('translate-y-32', 'opacity-0', 'pointer-events-none');
+        controlDock.classList.remove('translate-y-24', 'opacity-0', 'pointer-events-none');
         showHudBtn.classList.add('hidden');
       } else {
-        controlDock.classList.add('translate-y-32', 'opacity-0', 'pointer-events-none');
+        settingsPopover.classList.add('hidden');
+        controlDock.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
         showHudBtn.classList.remove('hidden');
       }
     }
@@ -1026,14 +1036,13 @@
     hideHudBtn.addEventListener('click', () => toggleHud(false));
     showHudBtn.addEventListener('click', () => toggleHud(true));
 
-    // Settings Modal Listeners
+    // Inspector Popover Listeners
     toggleSettingsBtn.addEventListener('click', () => {
       quickFileNameInput.value = songFileName;
       quickCreditInput.value = creditName;
-      settingsModal.classList.remove('hidden');
+      settingsPopover.classList.toggle('hidden');
     });
-    closeSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
-    doneSettingsBtn.addEventListener('click', () => settingsModal.classList.add('hidden'));
+    closeSettingsBtn.addEventListener('click', () => settingsPopover.classList.add('hidden'));
 
     quickFileNameInput.addEventListener('input', (e) => {
       songFileName = e.target.value.trim() || DEFAULT_SONG_FILENAME;
@@ -1046,36 +1055,56 @@
       parseScript(scriptTextarea.value || DEFAULT_SCRIPT_TEXT);
     });
 
+    // Theme Swatches
     document.querySelectorAll('.theme-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         visualSettings.theme = btn.dataset.theme;
         document.querySelectorAll('.theme-btn').forEach(b => {
-          b.className = 'theme-btn px-2.5 py-2 rounded-xl border border-slate-800 bg-slate-900 hover:bg-slate-800 text-xs font-medium text-slate-300 flex items-center justify-center gap-1.5 transition';
+          b.classList.remove('ring-2', 'ring-offset-2', 'ring-offset-[#121215]', 'ring-white');
+          b.classList.add('opacity-70');
         });
-        btn.className = 'theme-btn px-2.5 py-2 rounded-xl border border-sky-500 bg-sky-500/15 text-xs font-medium text-sky-300 flex items-center justify-center gap-1.5 transition';
+        btn.classList.remove('opacity-70');
+        btn.classList.add('ring-2', 'ring-offset-2', 'ring-offset-[#121215]', 'ring-white');
       });
     });
 
+    // Aspect Ratio Segmented Control
     document.querySelectorAll('.aspect-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         visualSettings.aspectRatio = btn.dataset.aspect;
         document.querySelectorAll('.aspect-btn').forEach(b => {
-          b.className = 'aspect-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition';
+          b.className = 'aspect-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition';
         });
-        btn.className = 'aspect-btn px-2 py-1.5 rounded-lg border border-sky-500 bg-sky-500/15 text-[11px] font-medium text-sky-300 transition';
+        btn.className = 'aspect-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#27272a] text-zinc-100 shadow-sm transition';
       });
     });
 
+    // Camera Segmented Control
     document.querySelectorAll('.cam-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         visualSettings.cameraMode = btn.dataset.cam;
         document.querySelectorAll('.cam-btn').forEach(b => {
-          b.className = 'cam-btn px-2 py-1.5 rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-[11px] font-medium text-slate-300 transition';
+          b.className = 'cam-btn px-2.5 py-1 rounded-md text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition';
         });
-        btn.className = 'cam-btn px-2 py-1.5 rounded-lg border border-sky-500 bg-sky-500/15 text-[11px] font-medium text-sky-300 transition';
+        btn.className = 'cam-btn px-2.5 py-1 rounded-md text-[11px] font-medium bg-[#27272a] text-zinc-100 shadow-sm transition';
       });
     });
 
+    // Speed Segmented Control
+    document.querySelectorAll('.speed-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        visualSettings.playbackSpeed = parseFloat(btn.dataset.speed);
+        document.querySelectorAll('.speed-btn').forEach(b => {
+          b.className = 'speed-btn px-2 py-1 rounded-md text-[11px] font-mono text-zinc-400 hover:text-zinc-200 transition';
+        });
+        btn.className = 'speed-btn px-2 py-1 rounded-md text-[11px] font-mono bg-[#27272a] text-zinc-100 shadow-sm transition';
+        if (useCustomMp3) {
+          audioPlayer.playbackRate = visualSettings.playbackSpeed;
+        }
+      });
+    });
+
+    // Sliders
     glowSlider.addEventListener('input', (e) => {
       const val = parseInt(e.target.value, 10);
       visualSettings.glowIntensity = val / 100;
@@ -1085,16 +1114,7 @@
     fontScaleSlider.addEventListener('input', (e) => {
       const val = parseInt(e.target.value, 10);
       visualSettings.fontScale = val / 100;
-      fontScaleValueLabel.textContent = `${val}%`;
-    });
-
-    speedSlider.addEventListener('input', (e) => {
-      const val = parseInt(e.target.value, 10);
-      visualSettings.playbackSpeed = val / 100;
-      speedValueLabel.textContent = `${visualSettings.playbackSpeed.toFixed(2)}x`;
-      if (useCustomMp3) {
-        audioPlayer.playbackRate = visualSettings.playbackSpeed;
-      }
+      fontScaleValueLabel.textContent = `${visualSettings.fontScale.toFixed(1)}x`;
     });
 
     toggleParticles.addEventListener('change', (e) => visualSettings.showParticles = e.target.checked);
@@ -1103,8 +1123,9 @@
     toggleScanlines.addEventListener('change', (e) => visualSettings.showScanlines = e.target.checked);
     toggleTypingSfx.addEventListener('change', (e) => visualSettings.typingSfx = e.target.checked);
 
-    // Script Editor Modal Listeners
+    // Script Editor Modal
     toggleEditorBtn.addEventListener('click', () => {
+      settingsPopover.classList.add('hidden');
       songFileNameInput.value = songFileName;
       creditNameInput.value = creditName;
       editorModal.classList.remove('hidden');
@@ -1120,7 +1141,7 @@
       quickFileNameInput.value = songFileName;
       quickCreditInput.value = creditName;
       parseScript(DEFAULT_SCRIPT_TEXT);
-      showToast('Lirik, nama lagu & kredit di-reset ke default');
+      showToast('Reset to default script');
     });
 
     applyScriptBtn.addEventListener('click', () => {
@@ -1135,12 +1156,20 @@
       lastTypedCharCounter = 0;
       if (useCustomMp3) audioPlayer.currentTime = 0;
       setPlaying(true);
-      showToast('Perubahan diterapkan!');
+      showToast('Script applied');
+    });
+
+    // Close Inspector Popover on outside canvas click
+    canvas.addEventListener('mousedown', () => {
+      if (!settingsPopover.classList.contains('hidden')) {
+        settingsPopover.classList.add('hidden');
+      }
     });
 
     // Keyboard Shortcuts
     window.addEventListener('keydown', (e) => {
-      if (!editorModal.classList.contains('hidden') || !settingsModal.classList.contains('hidden')) return;
+      if (!editorModal.classList.contains('hidden')) return;
+      if (document.activeElement && ['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
       if (e.code === 'Space') {
         e.preventDefault();
         playPauseBtn.click();
@@ -1148,6 +1177,8 @@
         toggleHud(!hudVisible);
       } else if (e.key.toLowerCase() === 'r') {
         restartBtn.click();
+      } else if (e.key === 'Escape') {
+        settingsPopover.classList.add('hidden');
       }
     });
 
@@ -1181,7 +1212,7 @@
     function tokenizeLine(text) {
       const t = THEME_CONFIGS[visualSettings.theme] || THEME_CONFIGS.cyber;
       const tokens = [];
-      const regex = /(\/\/.*$)|(\b(?:function|const|let|var|await|async|return|if|else)\b)|("[^"]*"|'[^']*')|(\b[a-zA-Z_]\w*(?=\s*\())|(\.[a-zA-Z_]\w*)|([(){}\[\]=.,:;])|(\b[a-zA-Z_]\w*\b)|(\s+)/g;
+      const regex = /(\/\/.*$)|(\b(?:export|function|const|let|var|await|async|return|if|else|while|throw|new)\b)|("[^"]*"|'[^']*')|(\b[a-zA-Z_]\w*(?=\s*\())|(\.[a-zA-Z_]\w*)|([(){}\[\]=.,:;?]+)|(\b[a-zA-Z_]\w*\b)|(\s+)/g;
       let match;
       while ((match = regex.exec(text)) !== null) {
         const value = match[0];
@@ -1207,10 +1238,10 @@
           color = '#94a3b8';
           glow = 'rgba(148, 163, 184, 0.2)';
         } else if (match[7]) {
-          if (value === 'fine' || value === 'yang_lain' || value === 'kosong') {
+          if (value === 'null' || value === 'false' || value === 'Error' || value === 'janji') {
             color = '#f87171';
             glow = '#f87171';
-          } else if (value === 'sa' || value === 'i' || value === 'ko' || value === 'tong') {
+          } else if (value === 'kowe' || value === 'aku' || value === 'ora' || value === 'joMeneh' || value === 'akuSing') {
             color = t.prop;
             glow = t.prop;
           } else {
@@ -1241,7 +1272,6 @@
       ctx.restore();
     }
 
-    // Draw Rounded Rectangle Helper
     function roundRect(ctx, x, y, w, h, r) {
       ctx.beginPath();
       ctx.moveTo(x + r, y);
@@ -1256,7 +1286,7 @@
       ctx.closePath();
     }
 
-    // Main Render Loop (60fps+ Butter-Smooth Camera & Neon CRT Canvas)
+    // Main 60fps Render Loop
     function render(now) {
       const rawDt = (now - lastFrameTimestamp) / 1000;
       const dt = Math.min(rawDt, 0.05);
@@ -1289,12 +1319,12 @@
         for (let i = 0; i < 12; i++) sum += dataArray[i];
         targetBass = (sum / 12) / 255;
       } else if (isPlaying) {
-        targetBass = Math.pow(Math.max(0, Math.sin(virtualTime * Math.PI * 2.1)), 4) * 0.45;
+        targetBass = Math.pow(Math.max(0, Math.sin(virtualTime * Math.PI * 2.26)), 4) * 0.45;
       }
       const bassLerp = 1 - Math.exp(-14 * dt);
       bassEnergy += (targetBass - bassEnergy) * bassLerp;
 
-      // Determine active line and character progress
+      // Determine active line
       let activeIndex = -1;
       for (let i = 0; i < scriptLines.length; i++) {
         if (virtualTime >= scriptLines[i].startTime) {
@@ -1304,7 +1334,7 @@
         }
       }
 
-      // Compute total typed characters across lines to trigger subtle keyclick audio
+      // Keyclick audio trigger
       let totalTypedChars = 0;
       for (let i = 0; i <= activeIndex; i++) {
         const line = scriptLines[i];
@@ -1318,32 +1348,11 @@
       }
       lastTypedCharCounter = totalTypedChars;
 
-      // Check if we are in the final wide zoom-out phase right after the closing brace
       const lastLineObj = scriptLines[scriptLines.length - 1];
       const outroStartTime = lastLineObj ? lastLineObj.startTime + 0.65 : totalDuration - 2;
       const isOutro = virtualTime >= outroStartTime;
 
-      // Responsive layout metrics
-      const isMobile = viewWidth < 640;
-      const baseFontSize = isMobile ? 16 : Math.min(28, Math.max(20, viewWidth * 0.021));
-      const fontSize = Math.round(baseFontSize * visualSettings.fontScale);
-      const lineHeight = Math.round(fontSize * 1.9);
-
-      // Compute active cursor X offset so camera pans gently with typing
-      let activeCursorXOffset = 0;
-      if (activeIndex >= 0 && scriptLines[activeIndex]) {
-        const activeLine = scriptLines[activeIndex];
-        const elapsed = virtualTime - activeLine.startTime;
-        const p = Math.min(1, Math.max(0, elapsed / activeLine.typeDuration));
-        const charCount = Math.floor(p * activeLine.code.length);
-        activeCursorXOffset = charCount * (fontSize * 0.60);
-      }
-
-      // 1. Clear & Draw Deep Atmospheric Background
-      ctx.fillStyle = t.bgOuter;
-      ctx.fillRect(0, 0, viewWidth, viewHeight);
-
-      // Compute frame bounds based on Aspect Ratio preset ('full', '9:16', '16:9')
+      // Frame bounds based on Aspect Ratio preset ('full', '9:16', '16:9')
       let frameX = 0;
       let frameY = 0;
       let frameW = viewWidth;
@@ -1359,7 +1368,25 @@
         frameY = Math.round((viewHeight - frameH) / 2);
       }
 
-      // Clip to chosen frame aspect ratio
+      const isNarrow = frameW < 640;
+      const baseFontSize = isNarrow ? 15 : Math.min(27, Math.max(19, frameW * 0.021));
+      const fontSize = Math.round(baseFontSize * visualSettings.fontScale);
+      const lineHeight = Math.round(fontSize * 1.9);
+
+      // Compute active cursor X offset so camera pans gently with typing
+      let activeCursorXOffset = 0;
+      if (activeIndex >= 0 && scriptLines[activeIndex]) {
+        const activeLine = scriptLines[activeIndex];
+        const elapsed = virtualTime - activeLine.startTime;
+        const p = Math.min(1, Math.max(0, elapsed / activeLine.typeDuration));
+        const charCount = Math.floor(p * activeLine.code.length);
+        activeCursorXOffset = charCount * (fontSize * 0.60);
+      }
+
+      // 1. Clear & Draw Deep Atmospheric Background
+      ctx.fillStyle = '#070709';
+      ctx.fillRect(0, 0, viewWidth, viewHeight);
+
       ctx.save();
       if (visualSettings.aspectRatio !== 'full') {
         ctx.beginPath();
@@ -1381,7 +1408,7 @@
       ctx.fillStyle = bgGrad;
       ctx.fillRect(frameX, frameY, frameW, frameH);
 
-      // Ambient Floating Bokeh Particles
+      // Ambient Floating Particles
       if (visualSettings.showParticles) {
         particles.forEach((pt, idx) => {
           pt.x = (pt.x + pt.vx * dt + 1) % 1;
@@ -1409,7 +1436,6 @@
         : (activeIndex >= 0 ? activeIndex % (CAMERA_SHOTS.length - 1) : 0);
       const shot = CAMERA_SHOTS[shotIdx];
 
-      // Target camera parameters (zero-jitter smooth exponential damping)
       let targetZoom = shot.zoom + bassEnergy * 0.04;
       let targetRot = shot.rot + Math.sin(virtualTime * 0.75) * 0.005 + pointerTiltX * 0.35;
       let targetSkewX = shot.skewX + Math.cos(virtualTime * 0.65) * 0.004;
@@ -1423,10 +1449,10 @@
         targetSkewX = 0;
       }
 
-      const panRatio = isMobile ? 0.36 : 0.25;
+      const panRatio = isNarrow ? 0.38 : 0.25;
       const targetCamX = (visualSettings.cameraMode === 'static' || isOutro)
         ? 0
-        : -Math.min(frameW * 0.24, activeCursorXOffset * panRatio);
+        : -Math.min(frameW * 0.26, activeCursorXOffset * panRatio);
       const targetCamY = (visualSettings.cameraMode === 'static' ? 0 : shot.offY) + Math.sin(virtualTime * 1.1) * 4;
 
       const camLerp = 1 - Math.exp(-4.2 * dt);
@@ -1447,24 +1473,24 @@
       ctx.translate(-centerX + camX + (visualSettings.cameraMode === 'static' ? 0 : pointerTiltX * 90), -centerY + camY);
 
       // 2. Render VS Code Top Chrome (Tabs + Breadcrumbs)
-      const editorMarginX = frameX + (isMobile ? 16 : Math.max(40, frameW * 0.08));
-      const editorTopY = frameY + (isMobile ? 28 : 42);
+      const editorMarginX = frameX + (isNarrow ? 16 : Math.max(40, frameW * 0.08));
+      const editorTopY = frameY + (isNarrow ? 28 : 42);
       const displaySongTab = `${getCleanSongSlug()}.tsx`;
       const displayCreatorFolder = getCleanCreatorSlug();
 
       ctx.save();
-      ctx.font = `500 ${isMobile ? 11 : 13}px 'Inter', sans-serif`;
+      ctx.font = `500 ${isNarrow ? 11 : 13}px 'Inter', sans-serif`;
 
       // Inactive Tab
       ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-      roundRect(ctx, editorMarginX, editorTopY, isMobile ? 128 : 162, 34, 8);
+      roundRect(ctx, editorMarginX, editorTopY, isNarrow ? 115 : 155, 34, 8);
       ctx.fill();
       ctx.fillStyle = '#64748b';
       ctx.fillText('riandotnet.tsx', editorMarginX + 14, editorTopY + 21);
 
       // Active Tab (Synced with Song Title)
-      const activeTabX = editorMarginX + (isMobile ? 134 : 170);
-      const activeTabW = Math.max(isMobile ? 155 : 195, ctx.measureText(displaySongTab).width + 64);
+      const activeTabX = editorMarginX + (isNarrow ? 121 : 163);
+      const activeTabW = Math.max(isNarrow ? 135 : 185, ctx.measureText(displaySongTab).width + 62);
       ctx.fillStyle = 'rgba(15, 23, 42, 0.96)';
       roundRect(ctx, activeTabX, editorTopY - 2, activeTabW, 38, 9);
       ctx.fill();
@@ -1481,21 +1507,21 @@
 
       // TSX Badge + Song Filename
       ctx.fillStyle = '#fbbf24';
-      ctx.font = `700 ${isMobile ? 9 : 10}px 'Fira Code', monospace`;
+      ctx.font = `600 ${isNarrow ? 9 : 10}px 'Fira Code', monospace`;
       ctx.fillText('TSX', activeTabX + 12, editorTopY + 21);
       ctx.fillStyle = '#f8fafc';
-      ctx.font = `500 ${isMobile ? 11 : 13}px 'Inter', sans-serif`;
-      ctx.fillText(displaySongTab, activeTabX + 40, editorTopY + 21);
+      ctx.font = `500 ${isNarrow ? 11 : 13}px 'Inter', sans-serif`;
+      ctx.fillText(displaySongTab, activeTabX + 38, editorTopY + 21);
 
-      // Breadcrumb Path (Includes Creator Handle & Song Title)
+      // Breadcrumb Path
       const crumbY = editorTopY + 54;
-      ctx.font = `400 ${isMobile ? 10 : 12}px 'Inter', sans-serif`;
+      ctx.font = `400 ${isNarrow ? 10 : 12}px 'Inter', sans-serif`;
       ctx.fillStyle = '#64748b';
       const crumbPrefix = `${displayCreatorFolder}  ›  src  ›  ${displaySongTab}  ›  `;
       ctx.fillText(crumbPrefix, editorMarginX + 6, crumbY);
       const prefixWidth = ctx.measureText(crumbPrefix).width;
       ctx.fillStyle = t.secondary;
-      ctx.fillText('ƒ pergi', editorMarginX + 6 + prefixWidth, crumbY);
+      ctx.fillText('ƒ kisahKita', editorMarginX + 6 + prefixWidth, crumbY);
       ctx.restore();
 
       // 3. Render Code Lines with Typing Animation, Neon Glow & Glass Reflection
@@ -1510,10 +1536,10 @@
       ctx.font = `500 ${fontSize}px 'Fira Code', monospace`;
       ctx.textBaseline = 'middle';
 
-      const gutterWidth = isMobile ? 34 : 52;
+      const gutterWidth = isNarrow ? 32 : 52;
       const codeStartX = editorMarginX + gutterWidth + 14;
 
-      // Clip code scrolling region strictly below the header & breadcrumbs so lines never overlap the tabs
+      // Clip code scrolling region strictly below the header & breadcrumbs
       const clipTopY = crumbY + 14;
       ctx.save();
       ctx.beginPath();
@@ -1532,14 +1558,12 @@
         const visibleText = line.code.slice(0, visibleChars);
         const isCurrentLine = idx === activeIndex;
 
-        // Subtle Active Line Highlight Bar
         if (isCurrentLine) {
           ctx.save();
           ctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
           roundRect(ctx, editorMarginX, y - lineHeight * 0.45, frameW * 0.85, lineHeight * 0.9, 6);
           ctx.fill();
 
-          // Left Vertical Neon Accent Bar
           ctx.fillStyle = t.accent;
           ctx.shadowColor = t.accent;
           ctx.shadowBlur = 12 * visualSettings.glowIntensity;
@@ -1555,7 +1579,7 @@
         ctx.fillText(String(line.lineNumber).padStart(2, '0'), editorMarginX + gutterWidth - 8, y);
         ctx.restore();
 
-        // Tokenize & Render Visible Characters with Neon Glow + Subtle CRT Glass Reflection
+        // Tokenize & Render Visible Characters
         const tokens = tokenizeLine(visibleText);
         let cursorX = codeStartX;
         ctx.font = `500 ${fontSize}px 'Fira Code', monospace`;
@@ -1564,7 +1588,6 @@
         tokens.forEach(token => {
           const tokenWidth = ctx.measureText(token.value).width;
 
-          // Subtle mirrored glass reflection underneath active/recent lines
           if (visualSettings.showReflection && (isCurrentLine || idx === activeIndex - 1)) {
             ctx.save();
             ctx.translate(cursorX, y + fontSize * 0.92);
@@ -1575,7 +1598,6 @@
             ctx.restore();
           }
 
-          // Main Neon Glowing Text
           ctx.save();
           ctx.fillStyle = token.color;
           ctx.shadowColor = token.glow;
@@ -1584,10 +1606,9 @@
           ctx.fillText(token.value, cursorX, y);
           ctx.restore();
 
-          // Red Squiggly Underline on specific error words
           const trimmedVal = token.value.trim();
           if (
-            (trimmedVal === 'fine' || trimmedVal === 'yang_lain' || trimmedVal === 'kosong') &&
+            (trimmedVal === 'null' || trimmedVal === 'false' || trimmedVal === 'janji') &&
             visibleChars >= line.code.indexOf(trimmedVal) + trimmedVal.length
           ) {
             drawSquiggly(cursorX, y + fontSize * 0.44, tokenWidth);
@@ -1596,7 +1617,7 @@
           cursorX += tokenWidth;
         });
 
-        // Glowing Vertical Typing Caret on the Active Line
+        // Glowing Vertical Typing Caret
         if (isCurrentLine) {
           const blink = progress < 1 ? 1 : (Math.sin(now * 0.008) > 0 ? 1 : 0.25);
           ctx.save();
@@ -1608,28 +1629,28 @@
           ctx.restore();
         }
 
-        // Inline TypeScript / Runtime Error Diagnostic Badge
+        // Inline Diagnostic Badge
         if (line.badge && progress >= 0.95) {
           const badgeAlpha = Math.min(1, (progress - 0.95) * 20);
-          const badgeX = cursorX + 18;
+          const badgeX = cursorX + 16;
           ctx.save();
           ctx.globalAlpha = badgeAlpha * 0.92;
           ctx.font = `500 ${Math.round(fontSize * 0.62)}px 'Fira Code', monospace`;
           const badgeTextW = ctx.measureText(line.badge).width;
           const badgeH = Math.round(fontSize * 1.05);
           ctx.fillStyle = 'rgba(127, 29, 29, 0.55)';
-          roundRect(ctx, badgeX, y - badgeH / 2, badgeTextW + 16, badgeH, 5);
+          roundRect(ctx, badgeX, y - badgeH / 2, badgeTextW + 14, badgeH, 5);
           ctx.fill();
           ctx.strokeStyle = 'rgba(248, 113, 113, 0.45)';
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.fillStyle = '#fca5a5';
-          ctx.fillText(line.badge, badgeX + 8, y + 0.5);
+          ctx.fillText(line.badge, badgeX + 7, y + 0.5);
           ctx.restore();
         }
       });
 
-      // Soft top fade gradient right below the breadcrumb so scrolled lines dissolve smoothly
+      // Soft top fade gradient right below the breadcrumb
       const headerFade = ctx.createLinearGradient(0, clipTopY, 0, clipTopY + 26);
       headerFade.addColorStop(0, t.bgMid);
       headerFade.addColorStop(1, 'rgba(5, 9, 20, 0)');
@@ -1637,10 +1658,9 @@
       ctx.fillRect(frameX - frameW, clipTopY, frameW * 3, 26);
 
       ctx.restore(); // End code area clip
+      ctx.restore(); // Restore camera 2.5D transform
 
-      ctx.restore(); // Restore camera 2.5D transform before rendering HUD
-
-      // 3.8 Optional Live Audio Equalizer Bar Strip along the bottom of the viewport
+      // Symmetric Centered Bottom Audio Equalizer Bar
       if (visualSettings.showSpectrum && dataArray) {
         const barAreaW = frameW * 0.82;
         const barGap = frameW < 420 ? 2.5 : 4;
@@ -1648,16 +1668,15 @@
         const barCount = Math.max(20, Math.floor((barAreaW + barGap) / targetPitch));
         const barW = (barAreaW - barGap * (barCount - 1)) / barCount;
         const barStartX = frameX + (frameW - barAreaW) / 2;
-        const baseBottomY = frameY + frameH - (hudVisible ? 96 : 28);
+        const baseBottomY = frameY + frameH - (hudVisible ? 76 : 26);
         const halfCount = (barCount - 1) / 2;
 
         ctx.save();
         for (let i = 0; i < barCount; i++) {
-          // Symmetric frequency mapping: bass strongest in center, tapering smoothly toward both edges
           const distFromCenter = Math.abs(i - halfCount) / Math.max(1, halfCount);
           const binIdx = Math.min(60, Math.floor(distFromCenter * 44));
           const rawVal = isPlaying ? (dataArray[binIdx] || 0) / 255 : 0.05;
-          const barH = Math.max(3, rawVal * 44 * (1 - distFromCenter * 0.25));
+          const barH = Math.max(3, rawVal * 42 * (1 - distFromCenter * 0.25));
           const bx = barStartX + i * (barW + barGap);
           const by = baseBottomY - barH;
 
@@ -1669,7 +1688,7 @@
         ctx.restore();
       }
 
-      // 3.9 Optional Retro CRT Scanlines
+      // Optional CRT Scanlines
       if (visualSettings.showScanlines) {
         ctx.save();
         ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
@@ -1679,7 +1698,7 @@
         ctx.restore();
       }
 
-      // 4. Subtle Vignette Overlay for Monitor Depth
+      // Subtle Vignette
       const vignette = ctx.createRadialGradient(
         frameX + frameW * 0.5,
         frameY + frameH * 0.5,
@@ -1695,16 +1714,16 @@
 
       ctx.restore(); // End aspect-ratio frame clip
 
-      // Frame border when in 9:16 or 16:9 preview mode
+      // Subtle border in 9:16 or 16:9 preview mode
       if (visualSettings.aspectRatio !== 'full') {
         ctx.save();
-        ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(frameX + 0.75, frameY + 0.75, frameW - 1.5, frameH - 1.5);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(frameX + 0.5, frameY + 0.5, frameW - 1, frameH - 1);
         ctx.restore();
       }
 
-      // Copy exact cropped frame onto the dedicated export canvas during recording
+      // Copy exact frame onto offscreen export canvas during recording
       if (isRecording && exportCanvas && exportCtx) {
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const sx = Math.floor(frameX * dpr);
